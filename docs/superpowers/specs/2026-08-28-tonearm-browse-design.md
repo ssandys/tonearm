@@ -146,6 +146,61 @@ only known by descending. This is what motivates the `activate` op in §5.1: the
 resolves the ambiguity in one round-trip rather than making the widget guess, and
 `image_key` is never used to infer playability.
 
+### 2.4.1 Selected-action terminal replies — measured 2026-12-07
+
+Measured against the real Core through the PR55 daemon at `c57a9b9`, with a
+passive wrapper at the existing terminal browse callback. The user explicitly
+chose iFi, confirmed a paused temporary queue and safe volume, and authorized
+Play Now, Add Next and Queue. The existing daemon was stopped first; the
+candidate used that service's sole SDK session. Each case used a fresh browse
+session and resolved the first playable track or native whole-album menu from
+Library. Exactly one terminal call was observed per case; none was retried.
+
+| Selected item | Play Now | Add Next | Queue |
+|---|---|---|---|
+| Track | `action: "list"` | `action: "list"` | `action: "list"` |
+| Album (native whole-album action) | `action: "list"` | `action: "list"` | `action: "list"` |
+
+All six terminal bodies contained exactly the top-level keys `action` (string)
+and `list` (object). No `message` or `input_prompt` field occurred. Each `list`
+contained these fields/types:
+
+| Field | Track replies | Album replies |
+|---|---|---|
+| `level` | integer | integer |
+| `title` | string | string |
+| `subtitle` | null | string |
+| `image_key` | null | string |
+| `count` | integer | integer |
+| `display_offset` | null | null |
+
+All six candidate results were `attempted`, with no error. Inside BrowseSession,
+rows/path/level_id/offset/count matched the pre-action view after cleanup in all
+six cases. This is protocol/cleanup evidence for this Core/output and these
+selected items. The user separately confirmed audible playback, music changes
+and a queue change during the window. This confirmation is not a per-action
+queue-content audit. The observations do not establish every Core version, message response,
+radio mode, other output, audible result or exact queue contents. The existing
+reply check already accepts the measured `list` response, so it was not relaxed.
+Other response shapes remain covered by synthetic fail-closed tests. Unknown
+results are never retried, and attempted still does not claim an audible effect.
+
+Only sanitized field/type structure, the action discriminator and internal
+view-equality booleans were retained. No library text, item/image keys, Core or
+zone identifiers, credentials or raw responses are in the evidence. The
+observer returned original responses unchanged. The original installed daemon
+was restored afterwards; its command and all 34 fingerprinted runtime/service
+files matched the pre-window baseline. No installed source file was replaced.
+The runtime override was removed and its restoration timer stopped. No queue
+restore/rebuild, output change or volume command was sent; playback may continue
+after Play Now until the user pauses it.
+
+Successful selected actions preserve rows, level id, path and offset only when
+unwind succeeded, the caller's final validation returns no error, and the SDK
+connection is unchanged. Resolution/response errors, failed cleanup and changed
+or unverifiable context clear the actionable view. This allows repeated Queue
+actions while retaining the existing safety checks.
+
 ### 2.5 `item_key` is ephemeral, and staleness fails silently
 
 Keys are positional strings of the form `"65:0"`, `"65:1"` — level and index. They are
