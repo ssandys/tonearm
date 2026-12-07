@@ -129,6 +129,25 @@ class StatefulSelectedTest(unittest.TestCase):
         self.assertEqual(len(self.api.terminal_calls), 2)
         self.assertEqual(sum(c.get('item_key') == 'second' for c in self.api.calls), 1)
 
+    def test_measured_terminal_list_shapes_keep_current_view(self):
+        # Real 2026-12-07 observations establish fields/types and action=list.
+        # Values below are invented, not retained library data or raw frames.
+        for kind in ('track', 'album'):
+            for action in browse.SELECTED_ACTIONS:
+                with self.subTest(kind=kind, action=action):
+                    self.fixture(kind)
+                    self.api.response = {'action': 'list', 'list': {
+                        'level': 5, 'title': 'Synthetic item',
+                        'subtitle': None if kind == 'track' else 'Synthetic artist',
+                        'image_key': None if kind == 'track' else 'fixture-image',
+                        'count': 4, 'display_offset': None}}
+                    reply = self.play(action)
+                    self.assertEqual((reply['outcome'], reply['error']), ('attempted', None))
+                    for field in ('rows', 'path', 'level_id', 'offset', 'count'):
+                        self.assertEqual(reply[field], self.page[field])
+                    self.assertEqual((self.api.current, self.api.stack), self.origin)
+                    self.assertEqual([c['item_key'] for c in self.api.terminal_calls], [action])
+
     def test_success_with_failed_cleanup_invalidates_view(self):
         for failure in ('pop', 'load'):
             with self.subTest(failure=failure):
