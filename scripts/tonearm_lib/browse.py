@@ -641,15 +641,16 @@ class BrowseSession:
                 error = "dispatch_failed"
                 LOG.warning("selected browse failed; no retry sent")
             finally:
-                # Failed resolution/unsafe unwind must not leave local keys
-                # claiming a known remote cursor. A terminal action may move
-                # the Core cursor too: require a new read after any attempt.
-                # Do not repair via a replacement Core.
+                # Successful unwind restores the current key window so queue
+                # actions can be repeated. Keep it only while the captured
+                # selection and connection still match; never repair through
+                # a replacement Core after an error or uncertain cleanup.
                 try:
-                    context_error = validate()
+                    context_error = bound["validate"]()
+                    self._check_play_connection()
                 except Exception:
                     context_error = "context_unknown"
-                if error or context_error or bound.get("cleanup_failed") or bound["attempted"]:
+                if error or context_error or bound.get("cleanup_failed"):
                     self._reset_locked()
                 self._bound_play = None
                 self._play_in_progress = False

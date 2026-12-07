@@ -135,4 +135,5 @@ class TestBrowsePlayWire(unittest.TestCase):
         reply=roundtrip(wrapped,cli.to_request(args))
         self.assertEqual((reply['outcome'],reply['request_id']),('attempted','integration-request'))
         self.assertEqual(len(fixture.fixture.actions()),1)
-        self.assertEqual(reply['rows'],[])
+        self.assertEqual(reply['rows'],fixture.fixture.page['rows'])
+        self.assertEqual(reply['level_id'],fixture.fixture.page['level_id'])

@@ -146,6 +146,43 @@ only known by descending. This is what motivates the `activate` op in §5.1: the
 resolves the ambiguity in one round-trip rather than making the widget guess, and
 `image_key` is never used to infer playability.
 
+### 2.4.1 Selected-action terminal replies — measurement pending
+
+The action-list measurements above establish available menu titles, not the
+reply to invoking an action. PR55 review requested six real-Core observations:
+
+| Selected item | Play Now | Add Next | Queue |
+|---|---|---|---|
+| Track | pending | pending | pending |
+| Album (native whole-album action) | pending | pending | pending |
+
+Synthetic `list`/`none`, `message`, input-prompt, absent and malformed replies
+are test fixtures only. Until measured, a message or other unsupported reply
+after terminal dispatch remains result unknown and is never retried. Do not
+classify a toast as success just because its text resembles a confirmation.
+
+For each approved live case, record the action and item class, reply presence,
+top-level keys/types, `action` discriminator and whether message/input_prompt/
+list fields exist. Retain only sanitized structure, no raw body, library labels,
+item/image keys, zone/Core identifiers or credentials. A message's structure
+and discriminator may matter; do not persist its personal text. Record whether
+the original browse level/offset survives successful unwind and whether a
+second selected row can be queued without reopening the list. These observations
+establish protocol behavior; an attempted result still does not prove audible
+playback or a queue effect.
+
+Successful selected actions preserve rows, level id, path and offset only when
+unwind succeeded, the caller's final validation returns no error, and the SDK
+connection is unchanged. Resolution/response errors, failed cleanup and changed
+or unverifiable context clear the actionable view. This allows repeated Queue
+actions while retaining the existing safety checks.
+
+Live collection requires a separately approved controlled window: the candidate
+must own the sole Core session, with one user-chosen temporary queue/output and
+safe volume. Do not create a second SDK session, change an active installation,
+restart a service, or send media/queue commands under an offline review task.
+The agent must not repeat an uncertain terminal call or restore/rebuild the queue.
+
 ### 2.5 `item_key` is ephemeral, and staleness fails silently
 
 Keys are positional strings of the form `"65:0"`, `"65:1"` — level and index. They are

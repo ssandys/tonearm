@@ -98,6 +98,78 @@ class StatefulSelectedTest(unittest.TestCase):
         self.assertEqual((stale['outcome'], stale['error']), ('refused', 'stale'))
         self.assertEqual(self.api.calls + self.api.load_calls, [])
 
+    def test_success_preserves_view_for_repeated_actions(self):
+        for kind in ('track', 'album', 'wrapped'):
+            for action in browse.SELECTED_ACTIONS:
+                with self.subTest(kind=kind, action=action):
+                    self.fixture(kind)
+                    before = self.session.current()
+                    for _ in range(2):
+                        reply = self.play(action)
+                        self.assertEqual((reply['outcome'], reply['error']), ('attempted', None))
+                        for field in ('rows', 'level_id', 'offset', 'count', 'path'):
+                            self.assertEqual(reply[field], before[field])
+                        self.assertEqual((self.api.current, self.api.stack), self.origin)
+                    self.assertEqual(len(self.api.terminal_calls), 2)
+                    self.assertEqual([c['item_key'] for c in self.api.terminal_calls], [action, action])
+
+    def test_success_can_queue_a_different_row_without_navigation(self):
+        self.fixture('track')
+        self.api.levels['library']['items'].append(dict(
+            title='Second synthetic track', hint='action_list', item_key='second', _goes_to='menu'))
+        self.api.levels['library']['list']['count'] = 2
+        self.page = self.session.page(0)
+        first = self.play('add_to_queue')
+        second = self.session.play_selected(1, first['level_id'], 'fixture-zone',
+                                            'second-request', lambda: None, 'add_to_queue')
+        self.assertEqual((second['outcome'], second['error']), ('attempted', None))
+        self.assertEqual(second['rows'], self.page['rows'])
+        self.assertEqual(second['level_id'], self.page['level_id'])
+        self.assertEqual((self.api.current, self.api.stack), self.origin)
+        self.assertEqual(len(self.api.terminal_calls), 2)
+        self.assertEqual(sum(c.get('item_key') == 'second' for c in self.api.calls), 1)
+
+    def test_success_with_failed_cleanup_invalidates_view(self):
+        for failure in ('pop', 'load'):
+            with self.subTest(failure=failure):
+                self.fixture()
+                original_browse = self.api.browse_browse
+                original_load = self.api.browse_load
+                def browse_call(opts):
+                    if failure == 'pop' and 'pop_levels' in opts:
+                        raise browse.BrowseError('roon_error', 'synthetic cleanup failure')
+                    return original_browse(opts)
+                def load_call(opts):
+                    if failure == 'load' and self.api.terminal_calls:
+                        raise browse.BrowseError('roon_error', 'synthetic cleanup failure')
+                    return original_load(opts)
+                self.api.browse_browse = browse_call
+                self.api.browse_load = load_call
+                reply = self.play('add_to_queue')
+                self.assertEqual(len(self.api.terminal_calls), 1)
+                self.assert_invalidated(reply)
+
+    def test_change_after_cleanup_invalidates_view(self):
+        for change in ('selection', 'socket', 'guard_exception'):
+            with self.subTest(change=change):
+                self.fixture()
+                original_unwind = self.session._unwind
+                def unwind(depth):
+                    original_unwind(depth)
+                    if change == 'socket':
+                        self.api._roonsocket = SimpleNamespace(connected=True)
+                    elif change == 'selection':
+                        self.context_error = 'selection_changed'
+                    else:
+                        def failed_guard():
+                            raise RuntimeError('synthetic guard failure')
+                        self.session._bound_play['validate'] = failed_guard
+                self.session._unwind = unwind
+                reply = self.play('add_to_queue')
+                self.assertEqual(len(self.api.terminal_calls), 1)
+                self.assertEqual((self.api.current, self.api.stack), self.origin)
+                self.assert_invalidated(reply)
+
     def test_terminal_moves_before_bad_reply_or_exception_and_exactly_unwinds(self):
         for kind, depth in [('track', 2), ('album', 3), ('wrapped', 4)]:
             for action in browse.SELECTED_ACTIONS:

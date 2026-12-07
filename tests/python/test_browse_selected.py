@@ -165,16 +165,11 @@ class TestSelectedBrowse(unittest.TestCase):
         self.assertEqual((reply['outcome'], reply['error']), ('refused', 'unsupported_prompt'))
         self.assertEqual(self.actions(), [])
 
-    def test_terminal_attempt_invalidates_old_item_addresses(self):
+    def test_success_reply_retains_current_page(self):
         reply = self.play()
         self.assertEqual(reply['outcome'], 'attempted')
-        self.assertEqual(reply['rows'], [])
-        self.assertGreater(reply['level_id'], self.page['level_id'])
-        self.api.calls.clear()
-        self.api.load_calls.clear()
-        stale = self.play()
-        self.assertEqual((stale['outcome'], stale['error']), ('refused', 'stale'))
-        self.assertEqual(self.api.calls + self.api.load_calls, [])
+        self.assertEqual(reply['rows'], self.page['rows'])
+        self.assertEqual(reply['level_id'], self.page['level_id'])
 
     def test_unadvertised_row_is_refused_before_resolution(self):
         self.api.levels['albums']['items'][0]['hint'] = 'unknown'

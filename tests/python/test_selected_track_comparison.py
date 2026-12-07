@@ -72,7 +72,8 @@ class SelectedTrackComparison(unittest.TestCase):
                 self.assertEqual(api.recognized_actions, [api.action_key])
                 self.assertEqual(sum(c.get('item_key') == api.action_key for c in api.calls), 1)
                 self.assertTrue(all(c['zone_or_output_id'] == ZONE for c in api.calls + api.load_calls))
-                self.assertEqual(reply['rows'], [])
+                self.assertEqual(reply['rows'], page['rows'])
+                self.assertEqual(reply['level_id'], page['level_id'])
                 self.assertNotIn('played', reply)
 
     def test_non_navigable_track_through_actual_model_cli_server_and_core(self):

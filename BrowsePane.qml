@@ -452,7 +452,7 @@ Item {
       textFormat: Text.PlainText
       width: parent.width
       visible: root.busy
-      text: "Loading library\u2026"
+      text: "Loading\u2026"
       color: Commons.Color.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption

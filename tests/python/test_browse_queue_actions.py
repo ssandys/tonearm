@@ -42,7 +42,8 @@ class TestQueueActions(unittest.TestCase):
                     self.assertEqual(sent.count(key), 1)
                     self.assertTrue(all(call['zone_or_output_id'] == ZONE
                                         for call in api.calls + api.load_calls))
-                    self.assertEqual(reply['rows'], [])
+                    self.assertEqual(reply['rows'], page['rows'])
+                    self.assertEqual(reply['level_id'], page['level_id'])
                     self.assertNotIn('played', reply)
                     if kind == 'album':
                         self.assertFalse(any(item and str(item).startswith('72:') for item in sent))
@@ -105,7 +106,8 @@ class TestQueueActions(unittest.TestCase):
                     self.assertNotIn(track, sent)
                 self.assertTrue(all(call['zone_or_output_id'] == WRAP_ZONE
                                     for call in api.calls + api.load_calls))
-                self.assertEqual(reply['rows'], [])
+                self.assertEqual(reply['rows'], page['rows'])
+                self.assertEqual(reply['level_id'], page['level_id'])
                 self.assertNotIn('played', reply)
 
     def test_context_loss_refuses_before_sending_the_queue_action(self):
